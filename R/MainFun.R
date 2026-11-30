@@ -951,7 +951,7 @@ estN <- function(z, se = TRUE, nboot = 100, pair = TRUE) {
     List_counts = list_counts,
     Pair_estimates = pair_estimates,
     Population_estimates = pop_estimates,
-    Parameters_estimates = parameters
+    Parameter_estimates = parameters
   ))
 }
 
