@@ -3,7 +3,20 @@
 \docType{data}
 \title{A four-list dataset}
 \description{
-A four-list dataset on diabetes cases.
+A four-list capture-recapture dataset on diabetes cases.
+The data were originally reported by Bruno et al. (1994).
+The dataset consists of four incomplete lists of diabetes 
+cases in a community in Italy.
+
+The four sources of ascertainment were:
+\enumerate{
+  \item Diabetic clinic and family physician records (1754 cases).
+  \item Hospital discharge records (452 cases).
+  \item Prescription records (1135 cases).
+  \item Records of purchases of reagent strips and insulin syringes (173 cases).
+}
+
+Across the four lists, a total of 2069 distinct cases were identified.
 }
 \usage{
 data(Data_diabetes)
@@ -11,19 +24,7 @@ data(Data_diabetes)
 \format{
 A vector of length 15 containing the numbers of cases in the 15 presence/absence ascertainment categories required by CARE1.
 }
-\details{
-The data were originally reported by Bruno et al. (1994) and comprise four incomplete lists of diabetes cases in a community in Italy. \cr
 
-The four sources of ascertainment were:
-\enumerate{
-\item Diabetic clinic and family physician records (1754 cases).
-\item Hospital discharge records (452 cases).
-\item Prescription records (1135 cases).
-\item Records of purchases of reagent strips and insulin syringes (173 cases).
-}
-
-A total of 2069 cases were identified across the four lists.
-}
 
 \references{
 Bruno, G., LaPorte, R., Merletti, F., Biggeri, A., McCarty, D., and Pagano, G. (1994).

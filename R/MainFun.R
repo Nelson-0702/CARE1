@@ -401,7 +401,7 @@
     sum(a$z[singleton & a$patterns[, i] == 1L])
   }, numeric(1L))
   chat <- 1 - mean(singleton_counts / a$n)
-  values <- c(a$n, M = a$M, D = round(D, 3), SC = round(chat, 3))
+  values <- c(a$n, M = a$M, D = round(D, 3), "C^" = round(chat, 3))
   matrix(as.numeric(values), nrow = 1L,
          dimnames = list(NULL, names(values)))
 }
@@ -554,84 +554,208 @@ as.record <- function(x) {
 #' Population Size Estimation Using Capture-Recapture Models
 #'
 #' @description
-#' Prints the number of identified cases in each list, optional pairwise
-#' population size estimates, and three population size estimates using
-#' the CARE1 sample coverage framework, together with parameter estimates.
+#' Estimates population size using the sample coverage approach
+#' and prints up to three sets of results, as specified in the
+#' Value section.
+#'
+#' Three population size estimators under the sample coverage
+#' framework are:
+#'
+#' \describe{
+#'   \item{Nhat-0}{
+#'     Population size estimate under the assumption of independence
+#'     among sources; see Eq. (9) of Chao et al. (2001).
+#'   }
+#'
+#'   \item{Nhat-1}{
+#'     One-step population size estimate for cases with low sample
+#'     coverage; see Eq. (17) of Chao et al. (2001), or Eq. (14)
+#'     of Chao (2015) for an explicit formula for three-list data.
+#'   }
+#'
+#'   \item{Nhat}{
+#'     Population size estimate for cases with sufficiently high
+#'     sample coverage; see Eq. (16) of Chao et al. (2001), or
+#'     Eq. (13) of Chao (2015) for an explicit formula for
+#'     three-list data.
+#'   }
+#' }
+#'
+#' Bootstrap standard errors, 95\% confidence intervals, and
+#' parameter estimates are also provided, as applicable.
+#'
+#' \strong{Guideline for estimator selection:}
+#'
+#' As a rough guideline, sample coverage is considered sufficiently
+#' high when the estimated sample coverage (\code{C^} in the output)
+#' is at least 55\% and the estimated bootstrap standard error of
+#' \code{Nhat} is less than one-third of the population size estimate.
+#' Otherwise, \code{Nhat-1} is recommended.
+#'
+#' When \code{se = FALSE}, the bootstrap standard errors are not
+#' computed, and the standard error criterion cannot be assessed.
+#'
+#' Population size estimates based on each pair of lists are
+#' optionally provided, including the Petersen and Chapman
+#' estimates, together with the standard errors and 95\%
+#' confidence intervals of the Chapman estimates.
+#'
 #' @param z A vector in the categorical input format required by CARE1,
 #'   or an output object returned by \code{as.record}.
+#'
 #' @param se A logical variable indicating whether to compute bootstrap
-#'   standard errors and log-transformed 95\% confidence intervals for
-#'   the three population size estimates. Default is \code{TRUE}.
-#'   This argument does not affect the analytical Chapman standard errors
-#'   and confidence intervals.
-#' @param nboot Number of bootstrap replications, an integer greater
-#'   than one. Default is 100.
-#' @param pair A logical variable indicating whether to compute and print
-#'   estimates based on each pair of lists. Default is \code{TRUE}.
-#' @return Invisibly returns a list containing:
-#' \describe{
-#'   \item{list_counts}{Number of identified cases in each list.}
-#'   \item{pair_estimates}{Petersen and Chapman estimates, Chapman standard
-#'     errors and log-transformed 95\% confidence intervals; NULL if pair is FALSE.}
-#'   \item{population_estimates}{A matrix with rows Nhat-0, Nhat, Nhat-1
-#'     and columns M, D, SC, est, se, cil, ciu.}
-#'   \item{parameters}{Estimated mean ascertainment probabilities and
-#'     coefficients of covariation for each population size estimate.}
-#' }
-#' M is the number of distinct observed individuals; D is the average
-#' number of individuals in the union of all lists except one;
-#' SC is estimated sample coverage.
-#' \describe{
-#'   \item{est}{Population size estimate.}
-#'   \item{se}{Estimated standard error based on the bootstrap method.}
-#'   \item{cil}{Lower limit of the 95\% confidence interval, calculated
-#'     using a log-transformation.}
-#'   \item{ciu}{Upper limit of the 95\% confidence interval, calculated
-#'     using a log-transformation.}
-#' }
-#' When se is FALSE, the sample coverage uncertainty columns contain NA.
-#' Definitions and an estimator selection guideline are also printed.
+#'   standard errors and the corresponding 95\% confidence
+#'   intervals for population size estimates under the sample
+#'   coverage approach. Default is \code{TRUE}.
 #'
-#' @details
+#'   This argument applies only to the sample coverage approach.
+#'   When \code{pair = TRUE}, the standard errors and corresponding
+#'   95\% confidence intervals of the Chapman estimates are
+#'   computed regardless of the value of \code{se}.
+#'
+#' @param nboot Number of bootstrap replications, an integer
+#'   greater than one. Default is 100.
+#'
+#' @param pair A logical variable indicating whether to compute and
+#'   print population size estimates based on each pair of lists,
+#'   together with the standard errors and 95\% confidence intervals
+#'   of the Chapman estimates. Default is \code{TRUE}.
+#'
+#' @return
+#' Prints up to three sets of results:
+#'
 #' \describe{
-#'   \item{Nhat-0}{Population size estimate under the assumption of
-#'     independence among sources; see Eq. (9) of Chao et al. (2001).}
-#'   
-#'   \item{Nhat-1}{One-step population size estimate for cases with low
-#'     sample coverage; see Eq. (17) of Chao et al. (2001), or Eq. (14)
-#'     of Chao (2015) for an explicit formula for three-list data.}
-#'   
-#'   \item{Nhat}{Population size estimate for cases with sufficiently high
-#'     sample coverage; see Eq. (16) of Chao et al. (2001), or Eq. (13)
-#'     of Chao (2015) for an explicit formula for three-list data.}
+#'   \item{(1)}{
+#'     The number of identified cases in each list.
+#'   }
+#'
+#'   \item{(2)}{
+#'     Population size estimates based on each pair of lists,
+#'     including the Petersen and Chapman estimates, the standard
+#'     errors of the Chapman estimates, and the corresponding
+#'     95\% confidence intervals. This set is omitted when
+#'     \code{pair = FALSE}.
+#'   }
+#'
+#'   \item{(3)}{
+#'     Population size estimates Nhat-0, Nhat-1, and Nhat
+#'     based on the sample coverage approach, including bootstrap
+#'     standard errors, 95\% confidence intervals, and parameter
+#'     estimates, as applicable.
+#'   }
 #' }
 #'
+#' The following statistics are reported for each of
+#' Nhat-0, Nhat-1, and Nhat:
+#'
+#' \describe{
+#'   \item{M}{
+#'     Number of distinct individuals ascertained in at least one list.
+#'   }
+#'
+#'   \item{D}{
+#'     Average number of individuals in the union of all lists
+#'     except one.
+#'   }
+#'
+#'   \item{C^}{
+#'     Estimated sample coverage.
+#'   }
+#'
+#'   \item{est}{
+#'     Population size estimate.
+#'   }
+#'
+#'   \item{se}{
+#'     Estimated standard error of the population size estimate
+#'     based on bootstrap replications.
+#'   }
+#'
+#'   \item{cil}{
+#'     Lower limit of the 95\% confidence interval
+#'     using a log-transformation.
+#'   }
+#'
+#'   \item{ciu}{
+#'     Upper limit of the 95\% confidence interval
+#'     using a log-transformation.
+#'   }
+#'
+#'   \item{u1, u2, ...}{
+#'     Estimated mean ascertainment probabilities depending
+#'     on the population size estimate.
+#'   }
+#'
+#'   \item{r12, r13, ...}{
+#'     Estimated coefficients of covariation (CCV) depending
+#'     on the population size estimate. For three-list data,
+#'     the third-order coefficient \code{r123} is also provided.
+#'   }
+#' }
+#'
+#' When \code{se = FALSE}, the \code{se}, \code{cil}, and
+#' \code{ciu} columns for the sample coverage approach contain
+#' \code{NA}.
+#'
+#' The function also prints definitions of the reported statistics
+#' and a rough guideline for estimator selection.
 #'
 #' @note
-#' As a rough guideline, sample coverage is considered sufficiently high
-#' when the estimated sample coverage (SC in the output) is at least 55\%
-#' and the estimated bootstrap standard error of Nhat is less than one-third
-#' of the population size estimate. Otherwise, Nhat-1 is recommended.
+#' For population size estimates based on each pair of lists:
 #'
+#' \enumerate{
+#'   \item Refer to Seber (1982, pages 59 and 60) for the
+#'   Petersen and Chapman estimators and the standard error
+#'   formula for the Chapman estimator.
+#'
+#'   \item A log-transformation is used to construct the
+#'   95\% confidence intervals for the Chapman estimates.
+#'   Refer to Chao (1987) for the construction of the
+#'   confidence interval.
+#' }
 #'
 #' @references
+#' Chao, A. (1987). Estimating the population size for
+#' capture-recapture data with unequal catchability.
+#' \emph{Biometrics}, 43: 783--791.
+#'
 #' Chao, A. (2015). Capture-recapture for human populations.
-#' Wiley StatsRef: Statistics Reference Online. W. Piegorsch, Ed.
-#' (John Wiley & Sons), 1-16.
-#' \doi{10.1002/9781118445112.stat04855.pub2}
+#' \emph{Wiley StatsRef: Statistics Reference Online}.
+#' W. Piegorsch, Ed. (John Wiley & Sons), 1--16.
+#' \doi{10.1002/9781118445112.stat04855.pub2}.
 #'
 #' Chao, A., Tsay, P. K., Lin, S. H., Shau, W. Y., and Chao, D. Y.
-#' (2001). The applications of capture-recapture models to epidemiological
-#' data. Statistics in Medicine, 20, 3123-3157.
-#' \doi{10.1002/sim.996}
+#' (2001). The applications of capture-recapture models to
+#' epidemiological data. \emph{Statistics in Medicine},
+#' 20, 3123--3157. \doi{10.1002/sim.996}.
+#'
+#' Seber, G. A. F. (1982).
+#' \emph{The Estimation of Animal Abundance} (2nd ed.).
+#' Griffin, London.
 #'
 #' @examples
+#' # Three-list data
 #' data(Data_HAV)
-#' estN(Data_HAV, se = FALSE)
-#' estN(Data_HAV, se = FALSE, pair = FALSE)
+#' estN(Data_HAV)
+#'
+#' # Four-list data
+#' data(Data_diabetes)
+#' estN(Data_diabetes)
+#'
+#' # Five-list data
+#' data(Data_congenital_anomaly)
+#' estN(Data_congenital_anomaly)
+#'
+#' # Without pairwise population size estimates
+#' estN(Data_HAV, pair = FALSE)
+#'
 #' \donttest{
-#' set.seed(123)
-#' estN(Data_HAV, se = TRUE, nboot = 100, pair = TRUE)
+#' # With bootstrap standard errors and confidence intervals
+#' 
+#' estN(Data_HAV, nboot = 100, pair = TRUE)
+#'
+#' # With bootstrap but without pairwise estimates
+#' estN(Data_HAV, nboot = 100, pair = FALSE)
 #' }
 #' @export
 estN <- function(z, se = TRUE, nboot = 100, pair = TRUE) {
@@ -664,13 +788,13 @@ estN <- function(z, se = TRUE, nboot = 100, pair = TRUE) {
   pop_estimates <- cbind(
     M = rep(summary_stats[1L, "M"], length(kinds)),
     D = rep(summary_stats[1L, "D"], length(kinds)),
-    SC = rep(summary_stats[1L, "SC"], length(kinds)),
+    "C^" = rep(summary_stats[1L, "C^"], length(kinds)),
     fit[kinds, , drop = FALSE]
   )
   
   rownames(pop_estimates) <- kinds
   colnames(pop_estimates) <- c(
-    "M", "D", "SC", "est", "se", "cil", "ciu"
+    "M", "D", "C^", "est", "se", "cil", "ciu"
   )
   
   # 3. Parameter estimates
@@ -701,18 +825,27 @@ estN <- function(z, se = TRUE, nboot = 100, pair = TRUE) {
   # PRINT RESULTS
   # ============================================================
   
-  cat("Number of identified cases in each list:\n")
+  cat("(1) NUMBER OF IDENTIFIED CASES IN EACH LIST:\n")
   print(as.data.frame(list_counts), row.names = FALSE)
   
   if (pair) {
-    cat("\n ESTIMATES BASED ON EACH PAIR OF LISTS:\n")
+    cat("\n(2) ESTIMATES BASED ON EACH PAIR OF LISTS:\n")
     print(round(pair_estimates, 2))
-    cat("\n    Note 1: Petersen and Chapman estimators provide population size estimates\n",
-        "            based on pairs of lists. The Chapman standard errors are reported.\n",
-        "    Note 2: A log-transformation is used to construct the 95% confidence\n",
-        "            intervals for the Chapman estimates.\n", sep = "")
+    cat(
+      "\n",
+      "    Note 1: Refer to Seber (1982, pages 59 and 60) for the Petersen\n",
+      "            and Chapman estimators, as well as the standard error\n",
+      "            formula for the Chapman estimator.\n",
+      "    Note 2: A log-transformation is used to construct the 95% confidence\n",
+      "            interval for the Chapman estimator so that the lower limit\n",
+      "            is greater than the number of distinct individuals\n",
+      "            ascertained in the two lists. Refer to Chao (1987,\n",
+      "            Biometrics, 43, 783-791) for the construction of\n",
+      "            the confidence interval.\n",
+      sep = ""
+    )
   }
-  cat(if (pair) "\n SAMPLE COVERAGE APPROACH:\n" else "\n SAMPLE COVERAGE APPROACH:\n")
+  cat("\n(3) SAMPLE COVERAGE APPROACH:\n")
   print(round(pop_estimates, 2))
   if (!se) cat("Bootstrap standard errors and confidence intervals were not computed (se = FALSE).\n")
   
@@ -750,10 +883,12 @@ estN <- function(z, se = TRUE, nboot = 100, pair = TRUE) {
     "M: Number of distinct individuals ascertained",
     " in at least one list.\n",
     "\n",
-    "D: Average number of individuals in the union",
-    " of all lists except one.\n",
+    "D: Average number of distinct cases ascertained across all\n",
+    "   t possible subsets of (t-1) lists. That is, the total number\n",
+    "   of distinct cases minus the average number of cases unique\n",
+    "   to a list.\n",
     "\n",
-    "SC: Estimated sample coverage.\n",
+    "C^: Estimated sample coverage.\n",
     "\n",
     "est: Population size estimate.\n",
     "\n",
@@ -767,17 +902,17 @@ estN <- function(z, se = TRUE, nboot = 100, pair = TRUE) {
     "ciu: Upper limit of the 95% confidence interval",
     " using a log-transformation.\n",
     "\n",
-    "Nhat-0: Population size estimate under the",
-    " assumption of independence\n",
-    "        among sources (Chao et al., 2001, Eq. 9).\n",
+    "Nhat-0: Population size estimate under the assumption of independence\n",
+    "        among sources; see Eq. (9) of Chao et al. (2001), or Eq. (12)\n",
+    "        of Chao (2015) for an explicit formula for three-list data.\n",
     "\n",
-    "Nhat-1: One-step population size estimate for",
-    " cases with low sample\n",
-    "        coverage (Chao et al., 2001, Eq. 17).\n",
+    "Nhat-1: One-step population size estimate for cases with low sample\n",
+    "        coverage; see Eq. (17) of Chao et al. (2001), or Eq. (14)\n",
+    "        of Chao (2015) for an explicit formula for three-list data.\n",
     "\n",
-    "Nhat: Population size estimate for cases with",
-    " sufficiently high\n",
-    "      sample coverage (Chao et al., 2001, Eq. 16).\n",
+    "Nhat: Population size estimate for cases with sufficiently high\n",
+    "      sample coverage; see Eq. (16) of Chao et al. (2001), or Eq. (13)\n",
+    "      of Chao (2015) for an explicit formula for three-list data.\n",
     "\n",
     "u1, u2, ...: Estimated mean ascertainment",
     " probabilities depending\n",
@@ -786,6 +921,8 @@ estN <- function(z, se = TRUE, nboot = 100, pair = TRUE) {
     "r12, r13, ...: Estimated coefficients of",
     " covariation (CCV)\n",
     "              depending on the population size estimate.\n",
+    "              For three-list data, the third-order\n",
+    "              coefficient r123 is also provided.\n",
     sep = ""
   )
   
@@ -793,22 +930,28 @@ estN <- function(z, se = TRUE, nboot = 100, pair = TRUE) {
     "\n",
     "GUIDELINE FOR ESTIMATOR SELECTION:\n",
     "\n",
-    "As a rough guideline, sample coverage is considered",
-    " sufficiently\n",
-    "high when the estimated sample coverage (SC in the output) is at least 55%\n",
-    "and the estimated bootstrap",
-    " standard error\n",
-    "of Nhat is less than one-third of Nhat. Otherwise,",
-    " Nhat-1 is\n",
-    "recommended.\n",
+    "As a rough guideline, sample coverage is considered sufficiently\n",
+    "high when the estimated sample coverage (C^ in the output)\n",
+    "is at least 55% and the estimated bootstrap standard error of\n",
+    "Nhat is less than one-third of the population size estimate.\n",
+    "Otherwise, Nhat-1 is recommended.\n",
     sep = ""
   )
   
+  if (!se) {
+    cat(
+      "\n",
+      "When se = FALSE, the bootstrap standard errors are not\n",
+      "computed, and the standard error criterion cannot be assessed.\n",
+      sep = ""
+    )
+  }
+  
   invisible(list(
-    list_counts = list_counts,
-    pair_estimates = pair_estimates,
-    population_estimates = pop_estimates,
-    parameters = parameters
+    List_counts = list_counts,
+    Pair_estimates = pair_estimates,
+    Population_estimates = pop_estimates,
+    Parameters_estimates = parameters
   ))
 }
 
