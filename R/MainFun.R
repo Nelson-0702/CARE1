@@ -551,12 +551,14 @@ as.record <- function(x) {
 
 # Unified printed analysis; depends on the public functions defined above.
 
-#' Population Size Estimation Using Capture-Recapture Models
+#' Population size estimation using capture-recapture models
 #'
 #' @description
 #' Estimates population size using the sample coverage approach
-#' and prints up to three sets of results, as specified in the
-#' Value section.
+#' and returns an object of class \code{"CARE1"} containing the
+#' estimation results, as specified in the Value section.
+#' The results can be displayed using the print method
+#' (see \code{\link{print.CARE1}}).
 #'
 #' Three population size estimators under the sample coverage
 #' framework are:
@@ -564,7 +566,8 @@ as.record <- function(x) {
 #' \describe{
 #'   \item{Nhat-0}{
 #'     Population size estimate under the assumption of independence
-#'     among sources; see Eq. (9) of Chao et al. (2001).
+#'     among sources; see Eq. (9) of Chao et al. (2001), or Eq. (12)
+#'     of Chao (2015) for an explicit formula for three-list data.
 #'   }
 #'
 #'   \item{Nhat-1}{
@@ -592,13 +595,15 @@ as.record <- function(x) {
 #' \code{Nhat} is less than one-third of the population size estimate.
 #' Otherwise, \code{Nhat-1} is recommended.
 #'
-#' When \code{se = FALSE}, the bootstrap standard errors are not
-#' computed, and the standard error criterion cannot be assessed.
-#'
-#' Population size estimates based on each pair of lists are
-#' optionally provided, including the Petersen and Chapman
-#' estimates, together with the standard errors and 95\%
-#' confidence intervals of the Chapman estimates.
+#' When \code{se = FALSE}, the bootstrap standard errors and
+#' corresponding confidence intervals under the sample coverage
+#' approach are not computed, and the standard error criterion
+#' for estimator selection cannot be assessed.
+#' 
+#' When \code{pair = TRUE} (default), population size estimates
+#' based on each pair of lists are provided, including the
+#' Petersen and Chapman estimates, together with the standard
+#' errors and 95\% confidence intervals of the Chapman estimates.
 #'
 #' @param z A vector in the categorical input format required by CARE1,
 #'   or an output object returned by \code{as.record}.
@@ -616,34 +621,44 @@ as.record <- function(x) {
 #' @param nboot Number of bootstrap replications, an integer
 #'   greater than one. Default is 100.
 #'
-#' @param pair A logical variable indicating whether to compute and
-#'   print population size estimates based on each pair of lists,
+#' @param pair A logical variable indicating whether to compute population 
+#'   size estimates based on each pair of lists,
 #'   together with the standard errors and 95\% confidence intervals
 #'   of the Chapman estimates. Default is \code{TRUE}.
 #'
 #' @return
-#' Prints up to three sets of results:
+#' An object of class \code{"CARE1"} containing the following
+#' four components:
 #'
 #' \describe{
-#'   \item{(1)}{
+#'   \item{List_counts}{
 #'     The number of identified cases in each list.
 #'   }
 #'
-#'   \item{(2)}{
+#'   \item{Pair_estimates}{
 #'     Population size estimates based on each pair of lists,
 #'     including the Petersen and Chapman estimates, the standard
 #'     errors of the Chapman estimates, and the corresponding
-#'     95\% confidence intervals. This set is omitted when
-#'     \code{pair = FALSE}.
+#'     95\% confidence intervals. This component is \code{NULL}
+#'     when \code{pair = FALSE}.
 #'   }
 #'
-#'   \item{(3)}{
+#'   \item{Population_estimates}{
 #'     Population size estimates Nhat-0, Nhat-1, and Nhat
 #'     based on the sample coverage approach, including bootstrap
-#'     standard errors, 95\% confidence intervals, and parameter
-#'     estimates, as applicable.
+#'     standard errors and 95\% confidence intervals, as applicable.
+#'   }
+#'
+#'   \item{Parameter_estimates}{
+#'     Estimated mean ascertainment probabilities and coefficients
+#'     of covariation corresponding to each population size estimate.
 #'   }
 #' }
+#'
+#' The individual components can be extracted directly from
+#' the returned object. The complete results can be displayed
+#' using the print method (see \code{\link{print.CARE1}}).
+#'
 #'
 #' The following statistics are reported for each of
 #' Nhat-0, Nhat-1, and Nhat:
@@ -697,8 +712,11 @@ as.record <- function(x) {
 #' \code{ciu} columns for the sample coverage approach contain
 #' \code{NA}.
 #'
-#' The function also prints definitions of the reported statistics
-#' and a rough guideline for estimator selection.
+#' The print method also displays definitions of the reported
+#' statistics and a rough guideline for estimator selection.
+#' For an illustration of the complete output using the
+#' three-list hepatitis A virus (HAV) dataset, see
+#' \code{\link{print.CARE1}}.
 #'
 #' @note
 #' For population size estimates based on each pair of lists:
@@ -749,15 +767,24 @@ as.record <- function(x) {
 #' # Without pairwise population size estimates
 #' estN(Data_HAV, pair = FALSE)
 #'
-#' \donttest{
-#' # With bootstrap standard errors and confidence intervals
-#' 
-#' estN(Data_HAV, nboot = 100, pair = TRUE)
+#' # Store the estimation results
+#' out <- estN(Data_HAV, se = FALSE)
 #'
-#' # With bootstrap but without pairwise estimates
-#' estN(Data_HAV, nboot = 100, pair = FALSE)
-#' }
+#' # Extract individual components
+#' out$List_counts
+#' out$Pair_estimates
+#' out$Population_estimates
+#' out$Parameter_estimates
+#'
+#' # Display the complete results
+#' print(out)
+#'
+#' 
+#' 
+#' 
+#' @seealso \code{\link{print.CARE1}}
 #' @export
+#' 
 estN <- function(z, se = TRUE, nboot = 100, pair = TRUE) {
   if (!is.logical(pair) || length(pair) != 1L || is.na(pair)) {
     stop("pair must be TRUE or FALSE.", call. = FALSE)
@@ -821,6 +848,210 @@ estN <- function(z, se = TRUE, nboot = 100, pair = TRUE) {
   
   rownames(parameters) <- kinds
   
+  # Diagnostic for the HSC estimator
+  diag <- tryCatch(
+    lee1(z),
+    error = function(e) NA_real_
+  )
+  if (length(diag) == 1L && is.finite(diag) && diag <= 0) {
+    warning(
+      "The HSC denominator is non-positive. ",
+      "Nhat may be unstable. Consider using Nhat-0 or Nhat-1.",
+      call. = FALSE
+    )
+  }
+  
+  return(structure(
+    list(
+      List_counts = list_counts,
+      Pair_estimates = pair_estimates,
+      Population_estimates = pop_estimates,
+      Parameter_estimates = parameters
+    ),
+    se = se,
+    class = "CARE1"
+  ))
+}
+
+#' Print Population Size Estimation Results
+#'
+#' @description
+#' Displays the population size estimation results returned by
+#' \code{estN}, including the number of identified cases in each
+#' list, population size estimates based on each pair of lists
+#' (if available), and population size and parameter estimates
+#' under the sample coverage approach.
+#'
+#' @param x An object of class \code{"CARE1"} returned by
+#'   \code{estN}.
+#'
+#' @param ... Additional arguments. Currently not used.
+#'
+#' @return Invisibly returns the original object \code{x}.
+#'
+#' @details
+#' The print method displays up to three sets of results:
+#'
+#' \describe{
+#'   \item{(1)}{
+#'     The number of identified cases in each list.
+#'   }
+#'
+#'   \item{(2)}{
+#'     Population size estimates based on each pair of lists,
+#'     including the Petersen and Chapman estimates, the standard
+#'     errors of the Chapman estimates, and the corresponding
+#'     95\% confidence intervals. This set is omitted when
+#'     \code{pair = FALSE} is specified in \code{estN}.
+#'   }
+#'
+#'   \item{(3)}{
+#'     Population size estimates Nhat-0, Nhat-1, and Nhat
+#'     based on the sample coverage approach, including bootstrap
+#'     standard errors, 95\% confidence intervals, and the
+#'     corresponding parameter estimates, as applicable.
+#'   }
+#' }
+#'
+#' The print method also displays definitions of the reported
+#' statistics and a rough guideline for estimator selection.
+#'
+#' When \code{se = FALSE} is specified in \code{estN}, the
+#' bootstrap standard errors and corresponding confidence
+#' intervals under the sample coverage approach are not
+#' computed, and the standard error criterion for estimator
+#' selection cannot be assessed.
+#'
+#' The estimation results can be stored in an object without
+#' displaying the complete output. The stored results can
+#' subsequently be displayed using \code{print(x)} or accessed
+#' individually without recomputing the estimates.
+#'
+#'
+#'
+#' \strong{Illustration of the complete output:}
+#'
+#' The following example illustrates the complete output displayed
+#' by the print method for the three-list hepatitis A virus (HAV)
+#' dataset with \code{se = TRUE} and \code{pair = TRUE}.
+#'
+#' \preformatted{
+#' out <- estN(Data_HAV, se = TRUE, nboot = 100, pair = TRUE)
+#' print(out)
+#'
+#' (1) NUMBER OF IDENTIFIED CASES IN EACH LIST:
+#'   n1  n2  n3
+#'  135 122 126
+#'
+#' (2) ESTIMATES BASED ON EACH PAIR OF LISTS:
+#'           Petersen Chapman    se    cil    ciu
+#' pair(1,2)   336.12  333.56 28.70 288.68 403.41
+#' pair(1,3)   378.00  374.48 35.58 318.61 460.76
+#' pair(2,3)   334.17  331.36 29.93 284.69 404.39
+#'
+#' Note 1: Refer to Seber (1982, pages 59 and 60) for the Petersen
+#'         and Chapman estimators, as well as the standard error
+#'         formula for the Chapman estimator.
+#'
+#' Note 2: A log-transformation is used to construct the 95\% confidence
+#'         interval for the Chapman estimator so that the lower limit
+#'         is greater than the number of distinct individuals
+#'         ascertained in the two lists. Refer to Chao (1987,
+#'         Biometrics, 43, 783-791) for the construction of
+#'         the confidence interval.
+#'
+#' (3) SAMPLE COVERAGE APPROACH:
+#'          M      D   C^    est     se    cil     ciu
+#' Nhat-0 271 208.67 0.51 407.00  28.67 361.38  475.66
+#' Nhat   271 208.67 0.51 970.80 772.04 392.74 4293.73
+#' Nhat-1 271 208.67 0.51 507.77  50.15 428.03  628.00
+#'
+#'     Parameter estimates:
+#'          u1   u2   u3  r12  r13  r23 r123
+#' Nhat-0 0.33 0.30 0.31 0.21 0.08 0.22 0.73
+#' Nhat   0.14 0.13 0.13 1.89 1.57 1.91 6.35
+#' Nhat-1 0.27 0.24 0.25 0.51 0.34 0.52 1.11
+#'
+#' DEFINITIONS for the sample coverage approach:
+#'
+#' M: Number of distinct individuals ascertained in at least one list.
+#'
+#' D: Average number of distinct cases ascertained across all
+#'    t possible subsets of (t-1) lists. That is, the total number
+#'    of distinct cases minus the average number of cases unique
+#'    to a list.
+#'
+#' C^: Estimated sample coverage.
+#'
+#' est: Population size estimate.
+#'
+#' se: Estimated standard error of the population size estimate based
+#'     on bootstrap replications.
+#'
+#' cil: Lower limit of the 95\% confidence interval using a log-transformation.
+#'
+#' ciu: Upper limit of the 95\% confidence interval using a log-transformation.
+#'
+#' Nhat-0: Population size estimate under the assumption of independence
+#'         among sources; see Eq. (9) of Chao et al. (2001), or Eq. (12)
+#'         of Chao (2015) for an explicit formula for three-list data.
+#'
+#' Nhat-1: One-step population size estimate for cases with low sample
+#'         coverage; see Eq. (17) of Chao et al. (2001), or Eq. (14)
+#'         of Chao (2015) for an explicit formula for three-list data.
+#'
+#' Nhat: Population size estimate for cases with sufficiently high
+#'       sample coverage; see Eq. (16) of Chao et al. (2001), or Eq. (13)
+#'       of Chao (2015) for an explicit formula for three-list data.
+#'
+#' u1, u2, ...: Estimated mean ascertainment probabilities depending
+#'              on the population size estimate.
+#'
+#' r12, r13, ...: Estimated coefficients of covariation (CCV)
+#'               depending on the population size estimate.
+#'               For three-list data, the third-order
+#'               coefficient r123 is also provided.
+#'
+#' GUIDELINE FOR ESTIMATOR SELECTION:
+#'
+#' As a rough guideline, sample coverage is considered sufficiently
+#' high when the estimated sample coverage (C^ in the output)
+#' is at least 55\% and the estimated bootstrap standard error of
+#' Nhat is less than one-third of the population size estimate.
+#' Otherwise, Nhat-1 is recommended.
+#' }
+#'
+#'
+#'
+#' @seealso \code{\link{estN}}
+#'
+#' @examples
+#' # Three-list data
+#' data(Data_HAV)
+#'
+#' # Store the estimation results
+#' out <- estN(Data_HAV)
+#'
+#' # Display the complete results
+#' print(out)
+#'
+#' # Extract individual components
+#' out$List_counts
+#' out$Pair_estimates
+#' out$Population_estimates
+#' out$Parameter_estimates
+#'
+#' @export
+print.CARE1 <- function(x, ...) {
+  
+  list_counts <- x$List_counts
+  pair_estimates <- x$Pair_estimates
+  pop_estimates <- x$Population_estimates
+  parameters <- x$Parameter_estimates
+  
+  pair <- !is.null(pair_estimates)
+  se <- attr(x, "se")
+  
   # ============================================================
   # PRINT RESULTS
   # ============================================================
@@ -848,25 +1079,6 @@ estN <- function(z, se = TRUE, nboot = 100, pair = TRUE) {
   cat("\n(3) SAMPLE COVERAGE APPROACH:\n")
   print(round(pop_estimates, 2))
   if (!se) cat("Bootstrap standard errors and confidence intervals were not computed (se = FALSE).\n")
-  
-  # Diagnostic for the HSC estimator
-  diag <- tryCatch(
-    lee1(z),
-    error = function(e) NA_real_
-  )
-  
-  if (length(diag) == 1L &&
-      is.finite(diag) &&
-      diag <= 0) {
-    
-    cat(
-      "\n",
-      "    Warning: The HSC denominator is non-positive.\n",
-      "             Nhat may be unstable. Consider using\n",
-      "             Nhat-0 or Nhat-1.\n",
-      sep = ""
-    )
-  }
   
   cat("\n")
   cat("    Parameter estimates:\n")
@@ -947,14 +1159,8 @@ estN <- function(z, se = TRUE, nboot = 100, pair = TRUE) {
     )
   }
   
-  invisible(list(
-    List_counts = list_counts,
-    Pair_estimates = pair_estimates,
-    Population_estimates = pop_estimates,
-    Parameter_estimates = parameters
-  ))
+  invisible(x)
 }
-
 
 # Original CARE1 denominator diagnostic; intentionally not exported.
 lee1=function(z) {
