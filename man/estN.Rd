@@ -59,7 +59,7 @@ four components:
 
 The individual components can be extracted directly from
 the returned object. The complete results can be displayed
-using the print method (see \code{\link{print.CARE1}}).
+using \code{print()} (see \code{\link{print.CARE1}}).
 
 
 The following statistics are reported for each of
@@ -124,8 +124,8 @@ three-list hepatitis A virus (HAV) dataset, see
 Estimates population size using the sample coverage approach
 and returns an object of class \code{"CARE1"} containing the
 estimation results, as specified in the Value section.
-The results can be displayed using the print method
-(see \code{\link{print.CARE1}}).
+The results can be displayed using \code{print()}
+(see \code{\link{print.CARE1}} for details).
 
 Three population size estimators under the sample coverage
 framework are:

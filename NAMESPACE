@@ -1,3 +1,5 @@
+S3method(print,CARE1)
+
 export(as.record)
 export(estN)
 
